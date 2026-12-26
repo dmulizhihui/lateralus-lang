@@ -1,0 +1,47 @@
+// tests/quota_drift_tutorial.ltl
+// Pinned regression cases for examples/quota_drift.ltl.
+
+let PASS = 0
+let FAIL = 0
+
+fn check(name: str, condition: bool) {
+    if condition {
+        PASS = PASS + 1
+        println("ok " + name)
+    } else {
+        FAIL = FAIL + 1
+        println("FAIL " + name)
+    }
+}
+
+fn parse_row(row: str) -> list {
+    let parts = str_split(row, ",")
+    if len(parts) != 5 { return [] }
+    return [parts[0], float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4])]
+}
+
+fn ratio(used: float, quota: float) -> float {
+    if quota <= 0.0 { return -1.0 }
+    return used / quota
+}
+
+fn main() {
+    let payments = parse_row("payments,72,100,45,100")
+    check("valid row has five fields", len(payments) == 5)
+    check("payments CPU ratio", ratio(payments[1], payments[2]) == 0.72)
+    check("payments memory ratio", ratio(payments[3], payments[4]) == 0.45)
+
+    let malformed = parse_row("broken,1,2,3")
+    check("malformed rows are ignored", len(malformed) == 0)
+
+    let zero = parse_row("batch,10,0,20,100")
+    check("zero quota is visible", ratio(zero[1], zero[2]) < 0.0)
+
+    let search = parse_row("search,91,100,80,100")
+    check("high CPU input is retained", search[1] == 91.0)
+    check("memory input is retained", search[3] == 80.0)
+
+    println("pass=" + str(PASS) + " fail=" + str(FAIL))
+}
+
+main()

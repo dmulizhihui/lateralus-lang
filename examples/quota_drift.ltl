@@ -1,0 +1,50 @@
+// examples/quota_drift.ltl
+// Summarize namespace resource-quota drift from a CSV-like snapshot.
+
+fn parse_row(row: str) -> list {
+    let parts = str_split(row, ",")
+    if len(parts) != 5 { return [] }
+    return [parts[0], float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4])]
+}
+
+fn ratio(used: float, quota: float) -> float {
+    if quota <= 0.0 { return -1.0 }
+    return used / quota
+}
+
+fn health(cpu: float, memory: float) -> str {
+    let peak = cpu
+    if memory > peak { peak = memory }
+    if peak >= 0.90 { return "critical" }
+    if peak >= 0.70 { return "watch" }
+    return "healthy"
+}
+
+fn summarize(rows: list) {
+    let i = 0
+    while i < len(rows) {
+        let item = parse_row(rows[i])
+        if len(item) == 5 {
+            let cpu = ratio(item[1], item[2])
+            let memory = ratio(item[3], item[4])
+            if cpu < 0.0 || memory < 0.0 {
+                println(item[0] + ": invalid zero quota")
+            } else {
+                println(item[0] + ": " + health(cpu, memory) + " cpu=" + str(cpu) + " memory=" + str(memory))
+            }
+        }
+        i = i + 1
+    }
+}
+
+fn main() {
+    let snapshot = [
+        "payments,72,100,45,100",
+        "search,91,100,80,100",
+        "batch,10,0,20,100",
+        "broken,1,2,3"
+    ]
+    summarize(snapshot)
+}
+
+main()

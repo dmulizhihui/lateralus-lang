@@ -180,17 +180,29 @@ class LateralusProfiler:
 
     def timing_report(self) -> str:
         """Generate a report from timing blocks."""
+        # Use one snapshot for all active blocks so a live report has stable totals.
+        now = time.perf_counter()
         lines = [
             "  Timing Report",
             "  " + "=" * 50,
         ]
 
+        def block_times(block: TimingBlock) -> tuple[float, float]:
+            end_time = block.end_time or now
+            elapsed = end_time - block.start_time
+            child_time = sum(
+                (child.end_time or now) - child.start_time
+                for child in block.children
+            )
+            return elapsed, max(0.0, elapsed - child_time)
+
         def format_block(block: TimingBlock, depth: int = 0):
             indent = "    " * depth
+            elapsed, self_time = block_times(block)
             lines.append(
                 f"  {indent}{block.name}: "
-                f"{block.elapsed*1000:.2f}ms "
-                f"(self: {block.self_time*1000:.2f}ms)"
+                f"{elapsed*1000:.2f}ms "
+                f"(self: {self_time*1000:.2f}ms)"
             )
             for child in block.children:
                 format_block(child, depth + 1)
